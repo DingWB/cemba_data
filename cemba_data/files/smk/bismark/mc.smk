@@ -199,10 +199,7 @@ rule bam_to_mhap:
         bam="bam/{cell_id}.final.bam",
         bai="bam/{cell_id}.final.bam.bai"
     output:
-        mhap_cg="mhap/{cell_id}.CG.mhap.gz",
-        tbi_cg="mhap/{cell_id}.CG.mhap.gz.tbi",
-        mhap_ch="mhap/{cell_id}.CH.mhap.gz",
-        tbi_ch="mhap/{cell_id}.CH.mhap.gz.tbi"
+        mhap_outputs()  # [CG, CH] .mhb or [CG, CH, CG.tbi, CH.tbi] .mhap.gz, see mhap_format
     resources:
         mem_mb=1500  # site flags of the largest chromosome (1 byte / bp)
     run:
@@ -212,8 +209,8 @@ rule bam_to_mhap:
         bam2mhap(bam_path=input.bam,
                  reference_fasta=os.path.expanduser(str(reference_fasta)),
                  chroms=os.path.expanduser(str(chrom_size_path)),
-                 outputs={'CGN': output.mhap_cg, 'CHN': output.mhap_ch},
-                 cache_dir=mhap_cache_dir)
+                 outputs={'CGN': output[0], 'CHN': output[1]},
+                 cache_dir=mhap_cache_dir, mhap_format=mhap_format)
 
 # CGN extraction from ALLC
 rule cgn_extraction:

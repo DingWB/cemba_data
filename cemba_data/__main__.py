@@ -457,7 +457,7 @@ def print_default_config_register_subparser(subparser):
 		"--generate_mhap",
 		dest='generate_mhap',
 		action='store_true',
-		help="[mc / m3c / m3c-multi only] Also generate per-cell mhap files (mhap/*.CG.mhap.gz, mhap/*.CH.mhap.gz); "
+		help="[mc / m3c / m3c-multi only] Also generate per-cell mHap files (mhap/*.CG.mhb, mhap/*.CH.mhb; see --mhap_format); "
 			 "the sites are taken from --genome."
 	)
 
@@ -470,6 +470,17 @@ def print_default_config_register_subparser(subparser):
 			 "(1 byte / bp, ~3 GB for hg38). If omitted, a temporary cache is created alongside "
 			 "mapping_config.ini and removed after jobs finish when using a generated queue launcher. "
 			 "Without caching, every cell recomputes the flags (~20-30 s)."
+	)
+
+	parser.add_argument(
+		"--mhap_format",
+		dest='mhap_format',
+		type=str,
+		default='mhb',
+		choices=['mhb', 'mhap'],
+		help="[with --generate_mhap] 'mhb' (default): binary cytozip.mhap container (mhap/*.CG.mhb, "
+			 "~2x smaller than .mhap.gz + .tbi, 10-20x faster to load); 'mhap': bgzipped, tabix-indexed "
+			 "text (mhap/*.CG.mhap.gz) for mHapSuite / tabix."
 	)
 
 	parser.set_defaults(nome=False, extract_mcg=False, generate_mhap=False)

@@ -59,6 +59,9 @@ if mc_format not in ('allc', 'cz', 'both'):
     raise ValueError(
         f"Unknown mc_format {mc_format!r}, choose from 'allc', 'cz', 'both'")
 generate_mhap = _coerce_bool(globals().get('generate_mhap', False))
+mhap_format = str(globals().get('mhap_format', 'mhb') or 'mhb').lower()
+if mhap_format not in ('mhap', 'mhb'):
+    raise ValueError(f"Unknown mhap_format {mhap_format!r}, choose from 'mhb' (binary, default) or 'mhap' (text .mhap.gz)")
 reference_cz = globals().get('reference_cz', None)
 # optional on-disk cache of the mhap site flags of the reference (see bam2mhap cache_dir)
 mhap_cache_dir = globals().get('mhap_cache_dir', None)
@@ -112,14 +115,10 @@ def get_mcg_targets(cell_ids):
                      cell_id=cell_ids, mcg_context=mcg_context))
 
 
-def get_mhap_targets(cell_ids):
-    """mhap output targets for the summary rule, enabled by generate_mhap."""
-    if not generate_mhap:
-        return []
-    return (expand("mhap/{cell_id}.CG.mhap.gz", cell_id=cell_ids)
-            + expand("mhap/{cell_id}.CG.mhap.gz.tbi", cell_id=cell_ids)
-            + expand("mhap/{cell_id}.CH.mhap.gz", cell_id=cell_ids)
-            + expand("mhap/{cell_id}.CH.mhap.gz.tbi", cell_id=cell_ids))
+generate_mhap = _coerce_bool(globals().get('generate_mhap', False))
+mhap_format = str(globals().get('mhap_format', 'mhb') or 'mhb').lower()
+if mhap_format not in ('mhap', 'mhb'):
+    raise ValueError(f"Unknown mhap_format {mhap_format!r}, choose from 'mhb' (binary, default) or 'mhap' (text .mhap.gz)")
 
 def get_fastq_path():
     if config["fastq_server"]=='ftp':

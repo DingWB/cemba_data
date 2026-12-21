@@ -396,6 +396,15 @@ def _finalize_fragment(frag, flags, specs, stats):
 			counter[(piece[0] + 1, piece[-1] + 1, strand, haplotype)] += 1
 
 
+def _context_label(spec):
+	"""'CG' for CpG outputs, 'CH' for CHN, otherwise the pattern name (header of .mhb files)."""
+	if spec.cpg:
+		return 'CG'
+	if spec.name.upper() in ('CHN', 'CH'):
+		return 'CH'
+	return spec.name
+
+
 def _parse_chroms(chroms):
 	if chroms is None:
 		return None
@@ -412,7 +421,7 @@ def _parse_chroms(chroms):
 
 def bam2mhap(bam_path=None, reference_fasta=None, output="test.mhap", method=None, pattern="CGN",
 			 outputs=None, chroms=None, min_mapq=10, min_base_quality=20,
-			 max_frag=1000, split=None, check_context=True, cache_dir=None):
+			 max_frag=1000, split=None, check_context=True, cache_dir=None, mhap_format='mhb'):
 	"""
 	Convert a coordinate-sorted bisulfite BAM into bgzipped, tabix-indexed mHap file(s),
 	similar to ``mhaptools convert`` (mHapTools >= 0.11).
@@ -438,14 +447,15 @@ def bam2mhap(bam_path=None, reference_fasta=None, output="test.mhap", method=Non
 		genome fasta (with .fai, plain or bgzipped) the BAM was aligned to; the CpG / CH
 		sites are taken from it.
 	output :
-		output path, ``.gz`` is appended if missing (``{output}.gz`` + ``.tbi``).
+		output path; mhap_format 'mhb': ``.mhb`` is appended if missing; 'mhap': ``.gz`` is appended
+		if missing (``{output}.gz`` + ``.tbi``).
 	method :
 		'hisat-3n', 'bismark' or 'directional'; detected from the BAM tags when None.
 	pattern :
 		context pattern of ``output``: IUPAC like 'CGN' / 'CHN', comma separated or a list.
 	outputs :
 		{pattern: output} to write several outputs in one pass over the BAM,
-		e.g. {'CGN': 'cell.CG.mhap.gz', 'CHN': 'cell.CH.mhap.gz'}; overrides pattern / output.
+		e.g. {'CGN': 'cell.CG.mhb', 'CHN': 'cell.CH.mhb'}; overrides pattern / output.
 	chroms :
 		chromosomes to keep: chrom size file, list or comma-separated string; None for all.
 	min_mapq :
@@ -459,6 +469,11 @@ def bam2mhap(bam_path=None, reference_fasta=None, output="test.mhap", method=Non
 		None: drop for CpG outputs, cut for other contexts (dense CH sites would lose many fragments).
 	check_context :
 		skip calls whose context is broken on the read (SNP / misalignment), as mHapTools does.
+	mhap_format :
+		'mhb' (default): the binary ``.mhb`` container of ``cytozip.mhap`` (~2x smaller than
+		``.mhap.gz`` + ``.tbi``, 10-20x faster to load, index included); 'mhap': bgzipped,
+		tabix-indexed text ``.mhap.gz`` for mHapSuite / tabix (convert with ``czip mhap to_mhap`` /
+		``czip mhap to_mhb``).
 	cache_dir :
 		directory to cache the per-chromosome site flags of reference_fasta + outputs as .npy
 		(1 byte / bp, ~3 GB for a human genome). Computing them takes ~20-30 s per BAM for a
@@ -479,11 +494,31 @@ def bam2mhap(bam_path=None, reference_fasta=None, output="test.mhap", method=Non
 		outputs = list(outputs.items())
 	if not 0 < len(outputs) <= _MAX_OUTPUTS:
 		raise ValueError(f'1 to {_MAX_OUTPUTS} outputs are supported, got {len(outputs)}')
+	mhap_format = str(mhap_format).lower()
+	if mhap_format not in ('mhap', 'mhb'):
+		raise ValueError(f"mhap_format must be 'mhap' or 'mhb', got {mhap_format!r}")
+	binary = mhap_format == 'mhb'
+	if binary:
+		try:
+			from cytozip.mhap import MhbWriter, records_from_vectors
+		except ImportError as e:
+			raise ImportError("mhap_format='mhb' needs cytozip >= 0.4.7 (cytozip.mhap); install / upgrade cytozip "
+							  "or use mhap_format='mhap' for text .mhap.gz output") from e
 	specs = []
 	for k, (pat, out) in enumerate(outputs):
 		out = os.path.abspath(os.path.expanduser(str(out)))
-		if not out.endswith('.gz'):
-			out += '.gz'
+		if binary:
+			for ext in ('.mhap.gz', '.mhap', '.gz'):
+				if out.endswith(ext):
+					out = out[:-len(ext)]
+					break
+			if not out.endswith('.mhb'):
+				out += '.mhb'
+		else:
+			if out.endswith('.mhb'):
+				out = out[:-len('.mhb')] + '.mhap'
+			if not out.endswith('.gz'):
+				out += '.gz'
 		name = pat if isinstance(pat, str) else ','.join(map(str, pat))
 		spec = _Spec(k, name, _parse_contexts(pat), out)
 		spec.split = (not spec.cpg) if split is None else bool(split)
@@ -492,7 +527,7 @@ def bam2mhap(bam_path=None, reference_fasta=None, output="test.mhap", method=Non
 		raise ValueError('outputs must be different files')
 	for spec in specs:
 		for path in [spec.plain, spec.output, f'{spec.output}.tbi', f'{spec.output}.csi']:
-			if os.path.exists(path):
+			if not binary and os.path.exists(path):
 				os.remove(path)
 
 	bam_path = os.path.expanduser(bam_path)
@@ -525,12 +560,24 @@ def bam2mhap(bam_path=None, reference_fasta=None, output="test.mhap", method=Non
 		while pending:
 			_finalize_fragment(pending.popitem(last=False)[1], flags, specs, stats)
 		for spec, handle in zip(specs, handles):
-			for (start, end, strand, hap), count in sorted(spec.counter.items()):
-				handle.write(f'{chrom}\t{start}\t{end}\t{hap}\t{count}\t{strand}\n')
-				stats[f'records_{spec.name}'] += 1
+			items = sorted(spec.counter.items())
+			stats[f'records_{spec.name}'] += len(items)
+			if binary:
+				if items:
+					keys, counts = zip(*items)
+					starts, ends, strands, haps = zip(*keys)
+					handle.write(chrom, records_from_vectors(starts, ends, strands, counts, list(haps)))
+			else:
+				for (start, end, strand, hap), count in items:
+					handle.write(f'{chrom}\t{start}\t{end}\t{hap}\t{count}\t{strand}\n')
 			spec.counter.clear()
 
-	handles = [open(spec.plain, 'w') for spec in specs]
+	if binary:
+		# mhb carries the context and reference in its header; chromosome order follows the BAM
+		handles = [MhbWriter(spec.output, context=_context_label(spec), reference=os.path.abspath(fasta.path),
+							 message=f'bam2mhap {os.path.basename(bam_path)} ({method})') for spec in specs]
+	else:
+		handles = [open(spec.plain, 'w') for spec in specs]
 	try:
 		with _open_bam(bam_path) as bam:
 			cur_tid, chrom, flags, last_start = None, None, None, -1
@@ -582,13 +629,19 @@ def bam2mhap(bam_path=None, reference_fasta=None, output="test.mhap", method=Non
 						 _read_calls(read, bottom, flags, specs, min_base_quality, check_context))
 			if flags is not None:
 				finish_chrom(chrom, flags, pending, handles)
-	finally:
+	except BaseException:
+		for handle in handles:
+			handle.abort() if binary else handle.close()
+		fasta.close()
+		raise
+	else:
 		for handle in handles:
 			handle.close()
 		fasta.close()
 
-	for spec in specs:
-		pysam.tabix_index(spec.plain, seq_col=0, start_col=1, end_col=2, zerobased=False, force=True)
+	if not binary:
+		for spec in specs:
+			pysam.tabix_index(spec.plain, seq_col=0, start_col=1, end_col=2, zerobased=False, force=True)
 	stats = dict(stats)
 	print(f'[bam2mhap] {bam_path} ({method}): {stats}', file=sys.stderr)
 	if not stats.get('reads_used'):

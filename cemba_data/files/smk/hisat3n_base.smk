@@ -37,8 +37,10 @@ DEFAULT_CONFIG = {
     # Reference .cz file (built by `czip build_ref`), required when mc_format
     # is 'cz' or 'both'.
     'reference_cz': None,
-    # Whether to also generate per-cell .mhap.gz files (bam -> mhap).
+    # Whether to also generate per-cell mhap files (bam -> mhap).
     'generate_mhap': False,
+    # 'mhb' (default): binary mhap/*.CG.mhb (cytozip.mhap); 'mhap': text mhap/*.CG.mhap.gz (+ .tbi)
+    'mhap_format': 'mhb',
     # Whether to generate the CGN-merged ALLC (allc-CGN/*.CGN-Merge.allc.tsv.gz).
     # Off by default; set extract_mcg = True to produce it.
     'extract_mcg': False,
@@ -103,6 +105,10 @@ config['mc_format'] = mc_format
 
 generate_mhap = _coerce_bool(config.get('generate_mhap', False))
 config['generate_mhap'] = generate_mhap
+mhap_format = str(config.get('mhap_format', 'mhb') or 'mhb').lower()
+if mhap_format not in ('mhap', 'mhb'):
+    raise ValueError(f"Unknown mhap_format {mhap_format!r}, choose from 'mhb' (binary, default) or 'mhap' (text .mhap.gz)")
+config['mhap_format'] = mhap_format
 # optional on-disk cache of the mhap site flags of the reference (see bam2mhap cache_dir)
 _mhap_cache_dir = config.get('mhap_cache_dir', None)
 config['mhap_cache_dir'] = None if _mhap_cache_dir in (None, '', 'None') else os.path.expanduser(str(_mhap_cache_dir))
@@ -160,14 +166,19 @@ def get_mcg_targets(cell_ids):
                      cell_id=cell_ids, mcg_context=mcg_context))
 
 
+def mhap_outputs(cell_id="{cell_id}"):
+    """[CG, CH(, CG.tbi, CH.tbi)] mhap outputs of one cell for the configured mhap_format."""
+    if mhap_format == 'mhb':
+        return [f"mhap/{cell_id}.CG.mhb", f"mhap/{cell_id}.CH.mhb"]
+    return [f"mhap/{cell_id}.CG.mhap.gz", f"mhap/{cell_id}.CH.mhap.gz",
+            f"mhap/{cell_id}.CG.mhap.gz.tbi", f"mhap/{cell_id}.CH.mhap.gz.tbi"]
+
+
 def get_mhap_targets(cell_ids):
     """mhap output targets for the summary rule, enabled by generate_mhap."""
     if not generate_mhap:
         return []
-    return (expand("mhap/{cell_id}.CG.mhap.gz", cell_id=cell_ids)
-            + expand("mhap/{cell_id}.CG.mhap.gz.tbi", cell_id=cell_ids)
-            + expand("mhap/{cell_id}.CH.mhap.gz", cell_id=cell_ids)
-            + expand("mhap/{cell_id}.CH.mhap.gz.tbi", cell_id=cell_ids))
+    return [f for pattern in mhap_outputs() for f in expand(pattern, cell_id=cell_ids)]
 
 # print(f"bam_dir: {os.path.abspath(bam_dir)}")
 # print(f"allc_dir: {os.path.abspath(allc_dir)}")

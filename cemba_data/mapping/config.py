@@ -34,6 +34,7 @@ def print_default_mapping_config(mode,
 								 extract_mcg=False,
 								 generate_mhap=False,
 								 mhap_cache_dir=None,
+								 mhap_format='mhb',
 								 **kwargs):
 	mode = mode.lower()
 	if mode.split('-')[0] not in MAPPING_MODE_CHOICES:
@@ -136,6 +137,11 @@ def print_default_mapping_config(mode,
 		config_content = _set_config_option(config_content, 'generate_mhap', True)
 	if mhap_cache_dir is not None:
 		config_content = _set_config_option(config_content, 'mhap_cache_dir', str(mhap_cache_dir))
+	if mhap_format is not None:
+		mhap_format = str(mhap_format).lower()
+		if mhap_format not in ('mhap', 'mhb'):
+			raise ValueError(f"mhap_format must be 'mhap' or 'mhb', got {mhap_format!r}")
+		config_content = _set_config_option(config_content, 'mhap_format', mhap_format)
 	print(config_content)
 	for key in kwargs:
 		if kwargs[key] is None:
