@@ -189,11 +189,13 @@ def make_all_snakefile(output_dir, subdir=None, aligner="hisat-3n", gcp=True,
 		mapping_config_name = [file for file in os.listdir(output_dir) if file.startswith('mapping_config.')][0]
 	except:
 		raise ValueError(f"Could not find mapping_config.* under {output_dir}")
-	config = get_configuration(os.path.join(output_dir,mapping_config_name))
+	config_file = os.path.join(output_dir, mapping_config_name)
+	config = get_configuration(config_file)
 	try:
 		mode = config['mode']
 	except KeyError:
-		raise KeyError('mode not found in the config file.')
+		raise KeyError(f"mode not found in {config_file} ({os.path.getsize(config_file)} bytes, "
+					   f"{len(config)} options): the file is empty or not a mapping_config.ini")
 
 	if mode.split('-')[0] == 'mc':
 		config_str = mc_config_str(config)

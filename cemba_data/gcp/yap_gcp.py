@@ -30,6 +30,9 @@ def _copy_mapping_config(config_path, output_dir):
 	config_path = os.path.abspath(os.path.expanduser(config_path))
 	if not os.path.exists(config_path):
 		raise FileNotFoundError(f"mapping config not found: {config_path}")
+	if os.path.getsize(config_path) == 0:
+		raise ValueError(f"mapping config is empty: {config_path} (a failed `yap default-mapping-config ... > file` "
+						 f"leaves an empty file; delete it and regenerate)")
 	target = os.path.join(output_dir, 'mapping_config.ini')
 	if os.path.exists(target) and os.path.samefile(config_path, target):
 		return
