@@ -457,7 +457,7 @@ def print_default_config_register_subparser(subparser):
 		"--generate_mhap",
 		dest='generate_mhap',
 		action='store_true',
-		help="[mc / m3c / m3c-multi only] Also generate per-cell mHap files (mhap/*.CG.mhb, mhap/*.CH.mhb; see --mhap_format); "
+		help="[mc / m3c / m3c-multi only] Also generate per-cell mHap files (mhb/*.CG.mhb, mhb/*.CH.mhb; see --mhap_format); "
 			 "the sites are taken from --genome."
 	)
 
@@ -478,9 +478,9 @@ def print_default_config_register_subparser(subparser):
 		type=str,
 		default='mhb',
 		choices=['mhb', 'mhap'],
-		help="[with --generate_mhap] 'mhb' (default): binary cytozip.mhap container (mhap/*.CG.mhb, "
-			 "~2x smaller than .mhap.gz + .tbi, 10-20x faster to load); 'mhap': bgzipped, tabix-indexed "
-			 "text (mhap/*.CG.mhap.gz) for mHapSuite / tabix."
+		help="[with --generate_mhap] 'mhb' (default): binary cytozip.mhap container written to mhb/*.CG.mhb "
+			 "(~2x smaller than .mhap.gz + .tbi, 10-20x faster to load); 'mhap': bgzipped, tabix-indexed "
+			 "text written to mhap/*.CG.mhap.gz for mHapSuite / tabix. The output directory is named after the format."
 	)
 
 	parser.set_defaults(nome=False, extract_mcg=False, generate_mhap=False)

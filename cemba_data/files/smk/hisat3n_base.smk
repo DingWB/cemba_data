@@ -39,7 +39,8 @@ DEFAULT_CONFIG = {
     'reference_cz': None,
     # Whether to also generate per-cell mhap files (bam -> mhap).
     'generate_mhap': False,
-    # 'mhb' (default): binary mhap/*.CG.mhb (cytozip.mhap); 'mhap': text mhap/*.CG.mhap.gz (+ .tbi)
+    # 'mhb' (default): binary mhb/*.CG.mhb (cytozip.mhap); 'mhap': text mhap/*.CG.mhap.gz (+ .tbi);
+    # the output directory is named after the format (mhb/ or mhap/)
     'mhap_format': 'mhb',
     # Whether to generate the CGN-merged ALLC (allc-CGN/*.CGN-Merge.allc.tsv.gz).
     # Off by default; set extract_mcg = True to produce it.
@@ -57,7 +58,6 @@ bam_dir=os.path.abspath(workflow.default_remote_prefix+"/bam") if config["gcp"] 
 allc_dir=os.path.abspath(workflow.default_remote_prefix+"/allc") if config["gcp"] else "allc"
 allc_multi_dir=os.path.abspath(workflow.default_remote_prefix+"/allc-multi") if config["gcp"] else "allc-multi"
 hic_dir=os.path.abspath(workflow.default_remote_prefix+"/hic") if config["gcp"] else "hic"
-mhap_dir=os.path.abspath(workflow.default_remote_prefix+"/mhap") if config["gcp"] else "mhap"
 cz_dir=os.path.abspath(workflow.default_remote_prefix+"/cz") if config["gcp"] else "cz"
 
 local_config = read_mapping_config()
@@ -109,6 +109,8 @@ mhap_format = str(config.get('mhap_format', 'mhb') or 'mhb').lower()
 if mhap_format not in ('mhap', 'mhb'):
     raise ValueError(f"Unknown mhap_format {mhap_format!r}, choose from 'mhb' (binary, default) or 'mhap' (text .mhap.gz)")
 config['mhap_format'] = mhap_format
+# per-cell mHap files go to mhb/ (binary) or mhap/ (text), named after the format
+mhap_dir=os.path.abspath(workflow.default_remote_prefix+"/"+mhap_format) if config["gcp"] else mhap_format
 # optional on-disk cache of the mhap site flags of the reference (see bam2mhap cache_dir)
 _mhap_cache_dir = config.get('mhap_cache_dir', None)
 config['mhap_cache_dir'] = None if _mhap_cache_dir in (None, '', 'None') else os.path.expanduser(str(_mhap_cache_dir))
@@ -169,7 +171,7 @@ def get_mcg_targets(cell_ids):
 def mhap_outputs(cell_id="{cell_id}"):
     """[CG, CH(, CG.tbi, CH.tbi)] mhap outputs of one cell for the configured mhap_format."""
     if mhap_format == 'mhb':
-        return [f"mhap/{cell_id}.CG.mhb", f"mhap/{cell_id}.CH.mhb"]
+        return [f"mhb/{cell_id}.CG.mhb", f"mhb/{cell_id}.CH.mhb"]
     return [f"mhap/{cell_id}.CG.mhap.gz", f"mhap/{cell_id}.CH.mhap.gz",
             f"mhap/{cell_id}.CG.mhap.gz.tbi", f"mhap/{cell_id}.CH.mhap.gz.tbi"]
 

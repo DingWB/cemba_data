@@ -354,7 +354,7 @@ rule unique_reads_mhap:
         bam=local(bam_dir+"/{cell_id}.hisat3n_dna.all_reads.deduped.bam"),
         bai=local(bam_dir+"/{cell_id}.hisat3n_dna.all_reads.deduped.bam.bai")
     output:
-        mhap_outputs()  # [CG, CH] .mhb or [CG, CH, CG.tbi, CH.tbi] .mhap.gz, see mhap_format
+        mhap_outputs()  # mhb/{cell}.{CG,CH}.mhb or mhap/{cell}.{CG,CH}.mhap.gz (+ .tbi), see mhap_format
     resources:
         mem_mb=1500  # site flags of the largest chromosome (1 byte / bp)
     threads:

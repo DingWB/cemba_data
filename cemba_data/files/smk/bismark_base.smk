@@ -46,7 +46,6 @@ for dir in [bam_dir,allc_dir,hic_dir,allc_mcg_dir]:
 # (see cemba_data/mapping/pipelines/{m3c,mc}.py). Fall back to defaults for
 # modes (mct / 4m) that do not define them.
 # ==================================================
-mhap_dir=os.path.abspath(workflow.default_remote_prefix+"/mhap") if config["gcp"] else "mhap"
 cz_dir=os.path.abspath(workflow.default_remote_prefix+"/cz") if config["gcp"] else "cz"
 
 def _coerce_bool(v):
@@ -62,6 +61,8 @@ generate_mhap = _coerce_bool(globals().get('generate_mhap', False))
 mhap_format = str(globals().get('mhap_format', 'mhb') or 'mhb').lower()
 if mhap_format not in ('mhap', 'mhb'):
     raise ValueError(f"Unknown mhap_format {mhap_format!r}, choose from 'mhb' (binary, default) or 'mhap' (text .mhap.gz)")
+# per-cell mHap files go to mhb/ (binary) or mhap/ (text), named after the format
+mhap_dir=os.path.abspath(workflow.default_remote_prefix+"/"+mhap_format) if config["gcp"] else mhap_format
 reference_cz = globals().get('reference_cz', None)
 # optional on-disk cache of the mhap site flags of the reference (see bam2mhap cache_dir)
 mhap_cache_dir = globals().get('mhap_cache_dir', None)
@@ -114,6 +115,20 @@ def get_mcg_targets(cell_ids):
             + expand("allc-{mcg_context}/{cell_id}.{mcg_context}-Merge.allc.tsv.gz",
                      cell_id=cell_ids, mcg_context=mcg_context))
 
+
+def mhap_outputs(cell_id="{cell_id}"):
+    """[CG, CH(, CG.tbi, CH.tbi)] mHap outputs of one cell: mhb/*.mhb (binary) or mhap/*.mhap.gz (text)."""
+    if mhap_format == 'mhb':
+        return [f"mhb/{cell_id}.CG.mhb", f"mhb/{cell_id}.CH.mhb"]
+    return [f"mhap/{cell_id}.CG.mhap.gz", f"mhap/{cell_id}.CH.mhap.gz",
+            f"mhap/{cell_id}.CG.mhap.gz.tbi", f"mhap/{cell_id}.CH.mhap.gz.tbi"]
+
+
+def get_mhap_targets(cell_ids):
+    """mhap output targets for the summary rule, enabled by generate_mhap."""
+    if not generate_mhap:
+        return []
+    return [f for pattern in mhap_outputs() for f in expand(pattern, cell_id=cell_ids)]
 
 
 def get_fastq_path():

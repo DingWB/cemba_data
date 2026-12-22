@@ -244,7 +244,7 @@ rule bam_to_mhap:
         bam="bam/{cell_id}.mC.bam",
         bai="bam/{cell_id}.mC.bam.bai"
     output:
-        mhap_outputs()  # [CG, CH] .mhb or [CG, CH, CG.tbi, CH.tbi] .mhap.gz, see mhap_format
+        mhap_outputs()  # mhb/{cell}.{CG,CH}.mhb or mhap/{cell}.{CG,CH}.mhap.gz (+ .tbi), see mhap_format
     resources:
         mem_mb=1500  # site flags of the largest chromosome (1 byte / bp)
     run:

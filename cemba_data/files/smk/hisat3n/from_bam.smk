@@ -17,7 +17,7 @@ What is generated is controlled by the mapping config (mapping_config.ini) or --
   mc_format      allc / cz / both / none ('none': no methylation output, e.g. mhap only).
   extract_mcg    True / False, allc-CGN merged ALLC (needs allc).
   generate_mhap  True / False.
-  mhap_format    mhb (binary cytozip.mhap container, default) / mhap (text .mhap.gz + .tbi).
+  mhap_format    mhb (binary cytozip.mhap container in mhb/, default) / mhap (text .mhap.gz + .tbi in mhap/).
   generate_hic   True / False, 3C contacts; needs the name-sorted (not deduplicated) BAM.
 The post-BAM rules are reused from hisat3n.smk, so the outputs are identical to a full
 mapping run; only MappingSummary.csv.gz is not produced (its mapping stats do not exist).
