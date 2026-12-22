@@ -115,10 +115,6 @@ def get_mcg_targets(cell_ids):
                      cell_id=cell_ids, mcg_context=mcg_context))
 
 
-generate_mhap = _coerce_bool(globals().get('generate_mhap', False))
-mhap_format = str(globals().get('mhap_format', 'mhb') or 'mhb').lower()
-if mhap_format not in ('mhap', 'mhb'):
-    raise ValueError(f"Unknown mhap_format {mhap_format!r}, choose from 'mhb' (binary, default) or 'mhap' (text .mhap.gz)")
 
 def get_fastq_path():
     if config["fastq_server"]=='ftp':
